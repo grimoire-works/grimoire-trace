@@ -1,6 +1,7 @@
 package com.grimoire.trace.aspect;
 
 import com.grimoire.trace.context.TraceContext;
+import com.grimoire.trace.event.TraceAwareEvent;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -8,7 +9,7 @@ import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
 
 /**
- * @Description TraceId AOP 切面，自动为 @Scheduled 方法和 Consumer 组件注入 traceId。
+ * @Description TraceId AOP 切面，自动为 @Scheduled 方法、Consumer 组件、@EventListener 方法注入 traceId。
  * @Author 涵林
  * @Date 2026/4/25 17:30
  **/
@@ -28,6 +29,13 @@ public class TraceIdAspect {
      */
     @Pointcut("@annotation(org.springframework.scheduling.annotation.Scheduled)")
     public void scheduledMethods() {
+    }
+
+    /**
+     * 匹配带有 {@code @EventListener} 注解的方法。
+     */
+    @Pointcut("@annotation(org.springframework.context.event.EventListener)")
+    public void eventListenerMethods() {
     }
 
     /**
@@ -51,5 +59,36 @@ public class TraceIdAspect {
         } finally {
             TraceContext.clear();
         }
+    }
+
+    /**
+     * EventListener 方法执行环绕，从 {@link TraceAwareEvent} 参数中提取 traceId 并设置到上下文，执行后清理。
+     * <p>
+     * 如果方法参数中不包含 TraceAwareEvent，或事件中的 traceId 为 null，则不做任何操作。
+     */
+    @Around("eventListenerMethods()")
+    public Object aroundEventListener(ProceedingJoinPoint pjp) throws Throwable {
+        String traceId = extractTraceId(pjp.getArgs());
+        if (traceId == null) {
+            return pjp.proceed();
+        }
+        TraceContext.init(traceId);
+        try {
+            return pjp.proceed();
+        } finally {
+            TraceContext.clear();
+        }
+    }
+
+    private String extractTraceId(Object[] args) {
+        if (args == null) {
+            return null;
+        }
+        for (Object arg : args) {
+            if (arg instanceof TraceAwareEvent) {
+                return ((TraceAwareEvent) arg).getTraceId();
+            }
+        }
+        return null;
     }
 }
