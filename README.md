@@ -120,6 +120,85 @@ public class TraceIdConfig {
 自动生效场景：
 - `@Scheduled` 方法：执行前 init，执行后 clear
 - `@Component` 类名以 `Consumer` 结尾的 public 方法：执行前 init（如果无 traceId）
+- `@EventListener` 方法：从 `TraceAwareEvent` 参数中提取 traceId 并 init，执行后 clear
+
+## Spring Event 集成
+
+异步事件监听器（`@Async` + `@EventListener`）会切换线程，导致 `TransmittableThreadLocal` 无法自动传播 traceId。通过让事件对象携带 traceId，切面自动在监听端恢复上下文。
+
+**使用步骤：**
+1. 事件类继承 `AbstractTraceAwareEvent`（或实现 `TraceAwareEvent` 接口）
+2. 发布和监听事件，无需额外代码
+
+### 方式一：继承 AbstractTraceAwareEvent（推荐）
+
+没有自己的 event 基类时，直接继承即可：
+
+```java
+// 定义事件 —— 构造时自动捕获当前线程的 traceId
+public class OrderCreatedEvent extends AbstractTraceAwareEvent {
+    private final Long orderId;
+
+    public OrderCreatedEvent(Long orderId) {
+        super(orderId);  // 自动捕获 traceId
+        this.orderId = orderId;
+    }
+
+    public Long getOrderId() { return orderId; }
+}
+
+// 发布
+@Autowired
+private ApplicationEventPublisher publisher;
+
+public void createOrder(Long orderId) {
+    publisher.publishEvent(new OrderCreatedEvent(orderId));
+}
+
+// 监听（同步/异步都行，traceId 自动恢复）
+@Component
+public class OrderListener {
+
+    @EventListener
+    public void onOrderCreated(OrderCreatedEvent event) {
+        // traceId 已自动设置
+        log.info("处理订单, orderId={}", event.getOrderId());
+    }
+
+    @Async
+    @EventListener
+    public void onOrderCreatedAsync(OrderCreatedEvent event) {
+        // 异步线程同样能拿到正确的 traceId
+        log.info("异步处理订单, orderId={}", event.getOrderId());
+    }
+}
+```
+
+### 方式二：实现 TraceAwareEvent 接口
+
+已有自己的 event 基类、无法再继承 `AbstractTraceAwareEvent` 时使用。需要手动在构造时捕获 traceId：
+
+```java
+public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent {
+    private String traceId;
+    private final Long orderId;
+
+    public OrderCreatedEvent(Long orderId) {
+        this.traceId = TraceContext.current();  // 手动捕获
+        this.orderId = orderId;
+    }
+
+    @Override
+    public String getTraceId() { return traceId; }
+
+    @Override
+    public void setTraceId(String traceId) { this.traceId = traceId; }
+
+    public Long getOrderId() { return orderId; }
+}
+```
+
+监听器写法与方式一完全相同，无需任何改动。
 
 ## Dubbo Filter
 
