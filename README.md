@@ -2,14 +2,39 @@
 
 轻量级分布式链路追踪 SDK，基于 `TransmittableThreadLocal` + SLF4J MDC 实现 traceId 的跨线程传播。
 
+> **版本说明**：`2.x.x` 版本面向 Spring Boot 3.x + Jakarta Servlet + Java 17。如需 Spring Boot 2.x + Java 8，请使用 `1.x.x` 版本（`spring-boot-2.x` 分支）。
+
 ## Maven
 
 ```xml
 <dependency>
     <groupId>io.github.grimoire-works</groupId>
     <artifactId>grimoire-trace</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>2.0.0-SNAPSHOT</version>
 </dependency>
+```
+
+## Spring Boot 自动配置
+
+引入依赖后自动生效，无需手动注册 Bean。可通过 `application.yml` 自定义配置：
+
+```yaml
+grimoire:
+  trace:
+    request-header-name: X-Trace-Id      # 请求 header 名（默认 X-Trace-Id）
+    response-header-name: X-Trace-Id     # 响应 header 名（默认 X-Trace-Id）
+    write-response-header: true          # 是否写入响应 header（默认 true）
+    enable-filter: true                  # 是否启用 Filter（默认 true）
+    enable-aspect: true                  # 是否启用 AOP 切面（默认 true）
+```
+
+关闭某个模块：
+
+```yaml
+grimoire:
+  trace:
+    enable-filter: false   # 关闭 Servlet Filter
+    enable-aspect: false   # 关闭 AOP 切面
 ```
 
 ## 核心 API：TraceContext
@@ -68,31 +93,6 @@ TraceContext.init(incomingTraceId);
 TraceContext.setGenerator(() -> "my-prefix-" + System.nanoTime());
 ```
 
-## Servlet Filter
-
-Web 应用中通过 `TraceIdFilter` 自动处理 HTTP 请求的 traceId：
-
-```java
-// Spring Boot 注册方式
-@Bean
-public FilterRegistrationBean<TraceIdFilter> traceIdFilter() {
-    FilterRegistrationBean<TraceIdFilter> registration = new FilterRegistrationBean<>();
-    registration.setFilter(new TraceIdFilter());
-    registration.addUrlPatterns("/*");
-    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
-    return registration;
-}
-
-// 自定义 header 名
-new TraceIdFilter("X-Request-Id", "X-Response-Id", true);
-```
-
-Filter 工作流程：
-1. 从请求 header（默认 `X-Trace-Id`）读取 traceId
-2. 不存在则自动生成
-3. 将 traceId 写入响应 header
-4. 请求结束后自动清理上下文
-
 ## 日志集成
 
 traceId 自动写入 SLF4J MDC，key 为 `traceId`。在日志配置中引用即可：
@@ -104,18 +104,7 @@ traceId 自动写入 SLF4J MDC，key 为 `traceId`。在日志配置中引用即
 
 ## AOP 切面（Spring）
 
-通过 `TraceIdAspect` 自动为特定场景注入 traceId：
-
-```java
-@Configuration
-@EnableAspectJAutoProxy
-public class TraceIdConfig {
-    @Bean
-    public TraceIdAspect traceIdAspect() {
-        return new TraceIdAspect();
-    }
-}
-```
+通过 `TraceIdAspect` 自动为特定场景注入 traceId（自动配置已包含，无需手动注册）。
 
 自动生效场景：
 - `@Scheduled` 方法：执行前 init，执行后 clear
@@ -202,7 +191,7 @@ public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent 
 
 ## Dubbo Filter
 
-通过 Dubbo SPI 自动激活，无需额外配置。支持 Dubbo 2.6.x（`com.alibaba.dubbo`）和 Dubbo 2.7.x+/3.x（`org.apache.dubbo`）。
+通过 Dubbo SPI 自动激活，无需额外配置。支持 Apache Dubbo 3.x（`org.apache.dubbo`）。
 
 工作流程：
 - **Consumer 端**：调用前自动将 `TraceContext.current()` 写入 Dubbo attachment
@@ -226,12 +215,13 @@ public Advisor traceIdAdvisor() {
 
 ## 环境要求
 
-- Java 8+
-- SLF4J 1.7.x / 2.x（provided）
-- Servlet API 3.1+（可选，Filter 需要）
-- Spring Framework 5.x（可选，AOP 需要）
-- AspectJ（可选，AOP 需要）
-- Dubbo 2.6.x / 2.7.x+ / 3.x（可选，Dubbo Filter 需要）
+- Java 17+
+- Spring Boot 3.x
+- SLF4J 2.x（provided）
+- Jakarta Servlet 6.0+（可选，Filter 需要）
+- Spring Framework 6.x（可选，AOP 需要）
+- AspectJ 1.9.22+（可选，AOP 需要）
+- Apache Dubbo 3.x（可选，Dubbo Filter 需要）
 
 ## 许可证
 

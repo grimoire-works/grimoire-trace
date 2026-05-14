@@ -29,20 +29,20 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <java.version>1.8</java.version>
-        <maven.compiler.source>1.8</maven.compiler.source>
-        <maven.compiler.target>1.8</maven.compiler.target>
+        <java.version>17</java.version>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
 
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
-        <slf4j.version>1.7.36</slf4j.version>
-        <javax.servlet-api.version>3.1.0</javax.servlet-api.version>
-        <aspectj.version>1.9.7</aspectj.version>
-        <spring.version>5.3.31</spring.version>
-        <junit-jupiter.version>5.9.3</junit-jupiter.version>
-        <mockito.version>4.11.0</mockito.version>
-        <dubbo.version>2.6.2</dubbo.version>
+        <slf4j.version>2.0.16</slf4j.version>
+        <jakarta.servlet-api.version>6.0.0</jakarta.servlet-api.version>
+        <aspectj.version>1.9.22</aspectj.version>
+        <spring.version>6.1.14</spring.version>
+        <spring-boot.version>3.3.6</spring-boot.version>
+        <junit-jupiter.version>5.10.5</junit-jupiter.version>
+        <mockito.version>5.14.2</mockito.version>
         <apache-dubbo.version>3.2.15</apache-dubbo.version>
-        <logback.version>1.2.13</logback.version>
+        <logback.version>1.5.12</logback.version>
     </properties>
 
     <dependencies>
@@ -61,9 +61,9 @@
 
         <!-- Servlet Filter (optional) -->
         <dependency>
-            <groupId>javax.servlet</groupId>
-            <artifactId>javax.servlet-api</artifactId>
-            <version>${javax.servlet-api.version}</version>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>${jakarta.servlet-api.version}</version>
             <scope>provided</scope>
         </dependency>
 
@@ -80,14 +80,26 @@
             <version>${spring.version}</version>
             <scope>provided</scope>
         </dependency>
-
-        <!-- Dubbo (optional) -->
         <dependency>
-            <groupId>com.alibaba</groupId>
-            <artifactId>dubbo</artifactId>
-            <version>${dubbo.version}</version>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <version>${spring.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Dubbo (optional) -->
         <dependency>
             <groupId>org.apache.dubbo</groupId>
             <artifactId>dubbo</artifactId>
@@ -112,6 +124,18 @@
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
             <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>3.26.3</version>
             <scope>test</scope>
         </dependency>
         <dependency>
