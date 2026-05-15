@@ -1,7 +1,9 @@
 package com.grimoire.trace.autoconfigure;
 
-import com.grimoire.trace.aspect.TraceIdAspect;
-import com.grimoire.trace.filter.TraceIdFilter;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.URL;
+import java.util.Enumeration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -11,10 +13,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.core.Ordered;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.URL;
-import java.util.Enumeration;
+import com.grimoire.trace.aspect.TraceIdAspect;
+import com.grimoire.trace.filter.TraceIdFilter;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 覆盖条件化 Bean 注册、属性控制、配置外化、spring.factories 等场景。
  *
  * @Author 涵林
- * @Date 2026/5/14
+ * @Date 2026/5/14 23:00
  **/
 class TraceAutoConfigurationTest {
 

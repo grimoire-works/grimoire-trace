@@ -1,15 +1,15 @@
 package com.grimoire.trace.filter;
 
-import com.grimoire.trace.context.TraceConstants;
+import java.io.IOException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.io.IOException;
-
 import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.grimoire.trace.context.TraceConstants;
 
 /**
  * @Description Servlet Filter，自动从 HTTP 请求中提取或生成 traceId。
