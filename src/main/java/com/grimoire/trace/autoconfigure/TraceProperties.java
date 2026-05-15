@@ -1,8 +1,8 @@
 package com.grimoire.trace.autoconfigure;
 
-import com.grimoire.trace.context.TraceConstants;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import com.grimoire.trace.context.TraceConstants;
 
 /**
  * @Description 链路追踪配置属性类。
@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p>
  * 纯 POJO，不依赖任何 javax/jakarta Servlet API。
  * @Author 涵林
- * @Date 2026/5/14
+ * @Date 2026/5/14 23:00
  **/
 @ConfigurationProperties(prefix = "grimoire.trace")
 public class TraceProperties {

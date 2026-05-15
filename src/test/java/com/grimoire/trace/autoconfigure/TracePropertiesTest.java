@@ -1,10 +1,11 @@
 package com.grimoire.trace.autoconfigure;
 
-import com.grimoire.trace.context.TraceConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+
+import com.grimoire.trace.context.TraceConstants;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 验收标准 AC-4：配置项注解、默认值、setter 可修改性。
  *
  * @Author 涵林
- * @Date 2026/5/14
+ * @Date 2026/5/14 23:00
  **/
 class TracePropertiesTest {
 
