@@ -10,7 +10,7 @@
 <dependency>
     <groupId>io.github.grimoire-works</groupId>
     <artifactId>grimoire-trace</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -211,13 +211,15 @@ public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent 
 
 ## Dubbo Filter
 
-通过 Dubbo SPI 自动激活，无需额外配置。支持 Dubbo 2.6.x（`com.alibaba.dubbo`）和 Dubbo 2.7.x+/3.x（`org.apache.dubbo`）。
+通过 Dubbo SPI 自动激活，无需额外配置。支持 Dubbo 2.6.x（`com.alibaba.dubbo`）。
+
+> 如需 Dubbo 3.x（`org.apache.dubbo`）支持，请使用 `2.x.x` 版本（`main` 分支）。也可基于 `TraceContext` API 自行实现 Dubbo Filter。
 
 工作流程：
 - **Consumer 端**：调用前自动将 `TraceContext.current()` 写入 Dubbo attachment
 - **Provider 端**：收到请求后从 attachment 取出 traceId，调用 `TraceContext.init()`；处理完后将 traceId 写回响应 attachment；请求结束后自动 `clear()`
 
-用户只需引入 `grimoire-trace` 依赖，Filter 通过 `@Activate` 自动生效。
+用户只需引入 `grimoire-trace` 依赖，Filter 通过 SPI 自动生效。
 
 ## 环境要求
 
@@ -227,7 +229,7 @@ public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent 
 - javax Servlet API 3.1+（可选，Filter 需要）
 - Spring Framework 5.x（可选，AOP 需要）
 - AspectJ（可选，AOP 需要）
-- Dubbo 2.6.x / 2.7.x+ / 3.x（可选，Dubbo Filter 需要）
+- Dubbo 2.6.x（可选，Dubbo Filter 需要）
 
 ## 许可证
 
