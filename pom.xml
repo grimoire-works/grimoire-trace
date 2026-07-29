@@ -41,7 +41,6 @@
         <junit-jupiter.version>5.9.3</junit-jupiter.version>
         <mockito.version>4.11.0</mockito.version>
         <dubbo.version>2.6.2</dubbo.version>
-        <apache-dubbo.version>3.2.15</apache-dubbo.version>
         <logback.version>1.2.13</logback.version>
     </properties>
 
@@ -81,17 +80,11 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Dubbo (optional) -->
+        <!-- Dubbo 2.x (optional) -->
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>dubbo</artifactId>
             <version>${dubbo.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.dubbo</groupId>
-            <artifactId>dubbo</artifactId>
-            <version>${apache-dubbo.version}</version>
             <scope>provided</scope>
         </dependency>
 
