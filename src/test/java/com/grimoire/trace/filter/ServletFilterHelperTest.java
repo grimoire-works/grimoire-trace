@@ -116,4 +116,48 @@ class ServletFilterHelperTest {
     assertEquals(testException, thrown);
     assertNull(TraceContext.current());
   }
+
+  @Test
+  void maliciousTraceId_fallsBackToGeneratedTraceId() throws Exception {
+    // 模拟日志注入攻击：header 含 \r\n
+    AtomicReference<String> writtenValue = new AtomicReference<>();
+
+    ServletFilterHelper.processTrace(
+        "evil\r\nINFO faked",
+        "X-Trace-Id",
+        true,
+        (name, value) -> writtenValue.set(value),
+        () -> {
+          // 业务执行期间，TraceContext 不应被注入恶意字符串
+          assertNotNull(TraceContext.current());
+          assertFalse(TraceContext.current().contains("\r\n"));
+        }
+    );
+
+    // 写入响应 header 的 traceId 必须是新生成的合法值，不含控制字符
+    assertNotNull(writtenValue.get());
+    assertFalse(writtenValue.get().contains("\r\n"));
+    assertNull(TraceContext.current());
+  }
+
+  @Test
+  void overlengthTraceId_fallsBackToGeneratedTraceId() throws Exception {
+    StringBuilder evil = new StringBuilder();
+    for (int i = 0; i < 129; i++) {
+      evil.append("a");
+    }
+    AtomicReference<String> writtenValue = new AtomicReference<>();
+
+    ServletFilterHelper.processTrace(
+        evil.toString(),
+        "X-Trace-Id",
+        true,
+        (name, value) -> writtenValue.set(value),
+        () -> {}
+    );
+
+    // 超长 traceId 应被拒绝并降级为新生成（新生成的是 32 位 UUID）
+    assertNotNull(writtenValue.get());
+    assertTrue(writtenValue.get().length() <= 128);
+  }
 }

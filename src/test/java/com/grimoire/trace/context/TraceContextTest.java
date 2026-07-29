@@ -47,6 +47,32 @@ class TraceContextTest {
     }
 
     @Test
+    void init_withCrlfInjection_throwsException() {
+        // 防御日志注入：\r\n 不能进入 MDC
+        assertThrows(IllegalArgumentException.class, () -> TraceContext.init("evil\r\nINFO faked"));
+    }
+
+    @Test
+    void init_withSpace_throwsException() {
+        assertThrows(IllegalArgumentException.class, () -> TraceContext.init("trace id"));
+    }
+
+    @Test
+    void init_withOverlength_throwsException() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 129; i++) {
+            sb.append("a");
+        }
+        assertThrows(IllegalArgumentException.class, () -> TraceContext.init(sb.toString()));
+    }
+
+    @Test
+    void init_withValidCharacters_succeeds() {
+        // 允许字母、数字、下划线、短横线、冒号、点
+        assertEquals("aB123_-.:", TraceContext.init("aB123_-.:"));
+    }
+
+    @Test
     void current_returnsNullBeforeInit() {
         assertNull(TraceContext.current());
     }

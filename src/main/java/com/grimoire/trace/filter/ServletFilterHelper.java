@@ -37,6 +37,8 @@ public final class ServletFilterHelper {
      * <p>
      * 当传入的 traceId 为 null 或空白字符串时，自动生成新的 traceId；
      * 当传入的 traceId 非空时，直接使用该值。
+     * 当传入的 traceId 非法（含控制字符等）时，降级生成新的合法 traceId，
+     * 避免攻击者通过 HTTP Header 注入污染日志。
      *
      * @param traceId             从请求 header 中读取的 traceId，可能为 null 或空白
      * @param responseHeaderName  写入响应 header 的名称
@@ -54,7 +56,12 @@ public final class ServletFilterHelper {
         if (traceId == null || traceId.isEmpty()) {
             resolvedTraceId = TraceContext.init();
         } else {
-            resolvedTraceId = TraceContext.init(traceId);
+            try {
+                resolvedTraceId = TraceContext.init(traceId);
+            } catch (IllegalArgumentException e) {
+                // 非法 traceId（含控制字符、超长等）降级为新生成，避免日志注入
+                resolvedTraceId = TraceContext.init();
+            }
         }
 
         if (writeResponseHeader) {
