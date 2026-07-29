@@ -211,15 +211,87 @@ public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent 
 
 ## Dubbo Filter
 
-通过 Dubbo SPI 自动激活，无需额外配置。支持 Dubbo 2.6.x（`com.alibaba.dubbo`）。
-
-> 如需 Dubbo 3.x（`org.apache.dubbo`）支持，请使用 `2.x.x` 版本（`main` 分支）。也可基于 `TraceContext` API 自行实现 Dubbo Filter。
 
 工作流程：
-- **Consumer 端**：调用前自动将 `TraceContext.current()` 写入 Dubbo attachment
-- **Provider 端**：收到请求后从 attachment 取出 traceId，调用 `TraceContext.init()`；处理完后将 traceId 写回响应 attachment；请求结束后自动 `clear()`
+- **Consumer 端**：调用前自动将 `TraceContext.current()` 写入 Dubbo attachment；若调用前线程无 traceId（定时任务/异步线程场景），调用返回后从响应 attachment 拾取 Provider 回写的 traceId
+- **Provider 端**：收到请求后从 attachment 取出 traceId（非法字符自动降级为新生成），调用 `TraceContext.init()`；处理完后将 traceId 写回响应 attachment；请求结束后自动 `clear()`
 
 用户只需引入 `grimoire-trace` 依赖，Filter 通过 SPI 自动生效。
+
+### 使用 Apache Dubbo 3.x（org.apache.dubbo）？
+
+本分支不内置 Apache Dubbo 3.x Filter，避免依赖混入。如需在 Spring Boot 2.x + Apache Dubbo 3.x 项目中使用，可参考以下自定义 Filter（拷贝到项目内即可，SDK 的 `TraceContext` 已经做好线程模型与校验）：
+
+```java
+package com.yourcompany.trace;
+
+import com.grimoire.trace.context.TraceConstants;
+import com.grimoire.trace.context.TraceContext;
+import org.apache.dubbo.common.constants.CommonConstants;
+import org.apache.dubbo.common.extension.Activate;
+import org.apache.dubbo.rpc.Filter;
+import org.apache.dubbo.rpc.Invocation;
+import org.apache.dubbo.rpc.Invoker;
+import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcContext;
+import org.apache.dubbo.rpc.RpcException;
+
+@Activate(group = {CommonConstants.PROVIDER, CommonConstants.CONSUMER})
+public class ApacheDubboTraceFilter implements Filter {
+
+    @Override
+    public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {
+        boolean isConsumer = RpcContext.getContext().isConsumerSide();
+
+        if (isConsumer) {
+            String outgoingTraceId = TraceContext.current();
+            if (outgoingTraceId != null) {
+                invocation.setAttachment(TraceConstants.TRACE_ID_KEY, outgoingTraceId);
+            }
+            Result result = invoker.invoke(invocation);
+            if (outgoingTraceId == null) {
+                String responseTraceId = result.getAttachment(TraceConstants.TRACE_ID_KEY);
+                if (responseTraceId != null && !responseTraceId.isEmpty()) {
+                    try {
+                        TraceContext.init(responseTraceId);
+                    } catch (IllegalArgumentException ignored) {
+                        // Provider 回写的 traceId 非法时直接放弃
+                    }
+                }
+            }
+            return result;
+        }
+
+        // Provider 端
+        String incoming = invocation.getAttachment(TraceConstants.TRACE_ID_KEY);
+        String providerTraceId;
+        if (incoming != null && !incoming.isEmpty()) {
+            try {
+                TraceContext.init(incoming);
+                providerTraceId = incoming;
+            } catch (IllegalArgumentException e) {
+                providerTraceId = TraceContext.init();
+            }
+        } else {
+            providerTraceId = TraceContext.init();
+        }
+
+        try {
+            Result result = invoker.invoke(invocation);
+            RpcContext.getServerContext().setAttachment(TraceConstants.TRACE_ID_KEY, providerTraceId);
+            return result;
+        } finally {
+            TraceContext.clear();
+        }
+    }
+}
+```
+
+并在项目 `src/main/resources/META-INF/dubbo/org.apache.dubbo.rpc.Filter` 注册：
+
+```
+apacheDubboTrace=com.yourcompany.trace.ApacheDubboTraceFilter
+```
 
 ## 环境要求
 
@@ -229,7 +301,7 @@ public class OrderCreatedEvent extends YourBaseEvent implements TraceAwareEvent 
 - javax Servlet API 3.1+（可选，Filter 需要）
 - Spring Framework 5.x（可选，AOP 需要）
 - AspectJ（可选，AOP 需要）
-- Dubbo 2.6.x（可选，Dubbo Filter 需要）
+
 
 ## 许可证
 

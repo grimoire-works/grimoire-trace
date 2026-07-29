@@ -56,15 +56,16 @@ public class TraceIdFilter implements Filter {
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        // 非 HTTP 请求（如 WebSocket 升级前）直接放行，不强转以避免 ClassCastException
+        if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
-        String traceId = httpRequest.getHeader(requestHeaderName);
-        if (traceId == null || traceId.isEmpty()) {
-            traceId = TraceContext.init();
-        } else {
-            TraceContext.init(traceId);
-        }
+        String traceId = resolveTraceId(httpRequest);
 
         if (writeResponseHeader) {
             httpResponse.setHeader(responseHeaderName, traceId);
@@ -74,6 +75,26 @@ public class TraceIdFilter implements Filter {
             chain.doFilter(request, response);
         } finally {
             TraceContext.clear();
+        }
+    }
+
+    /**
+     * 从请求 header 提取 traceId；不存在或非法时生成新的 traceId。
+     *
+     * @param httpRequest HTTP 请求
+     * @return 最终使用的 traceId
+     */
+    private String resolveTraceId(HttpServletRequest httpRequest) {
+        String incoming = httpRequest.getHeader(requestHeaderName);
+        if (incoming == null || incoming.isEmpty()) {
+            return TraceContext.init();
+        }
+        try {
+            TraceContext.init(incoming);
+            return incoming;
+        } catch (IllegalArgumentException e) {
+            // 非法 traceId（含控制字符等）降级为新生成，避免攻击者污染日志
+            return TraceContext.init();
         }
     }
 
