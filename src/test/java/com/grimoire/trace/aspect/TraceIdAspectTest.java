@@ -59,21 +59,53 @@ class TraceIdAspectTest {
     // ---- Consumer ----
 
     @Test
-    void beforeConsumer_initWhenNoTraceId() {
+    void aroundConsumer_initAndClearWhenNoTraceId() throws Throwable {
         TraceIdAspect aspect = new TraceIdAspect();
+        ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
+        when(pjp.proceed()).thenReturn("result");
 
         assertNull(TraceContext.current());
-        aspect.beforeConsumer();
 
-        assertNotNull(TraceContext.current());
+        Object result = aspect.aroundConsumer(pjp);
+
+        assertEquals("result", result);
+        verify(pjp).proceed();
+        // 本切面生成的 traceId，执行后必须被清理，避免线程复用污染
+        assertNull(TraceContext.current());
     }
 
     @Test
-    void beforeConsumer_skipWhenTraceIdExists() {
+    void aroundConsumer_traceIdAvailableDuringExecution() throws Throwable {
         TraceIdAspect aspect = new TraceIdAspect();
+        ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
 
+        when(pjp.proceed()).thenAnswer(invocation -> {
+            assertNotNull(TraceContext.current());
+            return null;
+        });
+
+        aspect.aroundConsumer(pjp);
+    }
+
+    @Test
+    void aroundConsumer_clearsEvenOnException() throws Throwable {
+        TraceIdAspect aspect = new TraceIdAspect();
+        ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
+        when(pjp.proceed()).thenThrow(new RuntimeException("consumer error"));
+
+        assertThrows(RuntimeException.class, () -> aspect.aroundConsumer(pjp));
+        assertNull(TraceContext.current());
+    }
+
+    @Test
+    void aroundConsumer_skipInitAndSkipClearWhenTraceIdExists() throws Throwable {
+        TraceIdAspect aspect = new TraceIdAspect();
+        ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
+        when(pjp.proceed()).thenReturn(null);
+
+        // 外层已设置 traceId，本切面不应 init 也不应 clear
         TraceContext.init("existing-id");
-        aspect.beforeConsumer();
+        aspect.aroundConsumer(pjp);
 
         assertEquals("existing-id", TraceContext.current());
     }

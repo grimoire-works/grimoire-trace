@@ -5,7 +5,6 @@ import com.grimoire.trace.event.TraceAwareEvent;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
 
 /**
@@ -39,12 +38,27 @@ public class TraceIdAspect {
     }
 
     /**
-     * Consumer 方法执行前，如果当前没有 traceId 则初始化。
+     * Consumer 方法执行环绕：如果当前没有 traceId 则初始化，并在执行后由本切面清理。
+     * <p>
+     * 仅清理本切面生成的 traceId；若调用前已有 traceId（由外层 Filter 等设置），则保留不动，
+     * 生命周期仍由外层管理。
+     *
+     * @param pjp 连接点
+     * @return 目标方法返回值
+     * @throws Throwable 目标方法抛出的异常
      */
-    @Before("consumerMethods()")
-    public void beforeConsumer() {
-        if (!TraceContext.hasTraceId()) {
+    @Around("consumerMethods()")
+    public Object aroundConsumer(ProceedingJoinPoint pjp) throws Throwable {
+        boolean initiatedHere = !TraceContext.hasTraceId();
+        if (initiatedHere) {
             TraceContext.init();
+        }
+        try {
+            return pjp.proceed();
+        } finally {
+            if (initiatedHere) {
+                TraceContext.clear();
+            }
         }
     }
 
