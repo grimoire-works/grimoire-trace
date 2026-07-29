@@ -7,12 +7,15 @@ import org.mockito.ArgumentCaptor;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
+import javax.servlet.ServletRequest;
+import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class TraceIdFilterTest {
@@ -118,5 +121,32 @@ class TraceIdFilterTest {
 
         // 空 header 等同于不存在，应该生成新的
         verify(response).setHeader(eq("X-Trace-Id"), notNull());
+    }
+
+    @Test
+    void maliciousHeader_fallsBackToGeneratedTraceId() throws Exception {
+        // 模拟日志注入攻击：header 含 \r\n
+        when(request.getHeader("X-Trace-Id")).thenReturn("evil\r\nINFO faked");
+
+        TraceIdFilter filter = new TraceIdFilter();
+        filter.doFilter(request, response, chain);
+
+        // 应该降级生成新的合法 traceId，而不是把恶意字符串写进 MDC / 响应 header
+        verify(response).setHeader(eq("X-Trace-Id"), notNull());
+        verify(response, never()).setHeader(eq("X-Trace-Id"), contains("\r\n"));
+    }
+
+    @Test
+    void nonHttpRequest_passesThroughWithoutCast() throws Exception {
+        // 非 HTTP 请求不应抛 ClassCastException
+        ServletRequest nonHttpRequest = mock(ServletRequest.class);
+        ServletResponse nonHttpResponse = mock(ServletResponse.class);
+
+        TraceIdFilter filter = new TraceIdFilter();
+        filter.doFilter(nonHttpRequest, nonHttpResponse, chain);
+
+        verify(chain).doFilter(nonHttpRequest, nonHttpResponse);
+        // 不应触碰 TraceContext
+        assertNull(TraceContext.current());
     }
 }
